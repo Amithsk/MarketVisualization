@@ -51,7 +51,7 @@ import CandleExplanationPanel from
 import useReplayPlayback
     from "../../hooks/useReplayPlayback";
 
-import { fetchReplayStockCandles, startReplayCoach }
+import { fetchReplayStockCandles, startReplayCoach, fetchReplayTrades, ReplayTrade }
     from "../../services/replayApi";
 
 import ReplayCoachPanel
@@ -198,6 +198,47 @@ export default function ReplayPage() {
     const [openaiResponseId, setOpenaiResponseId] = useState<string | null>(null);
     const [coachLoading, setCoachLoading] = useState(false);
     const [coachError, setCoachError] = useState<string | null>(null);
+    const [availableTrades, setAvailableTrades] = useState<ReplayTrade[]>([]);
+    const [selectedTradeId, setSelectedTradeId] = useState<number | null>(null);
+    const [tradeSelectionError, setTradeSelectionError] = useState<string | null>(null);
+    const tradeRequestRef = useRef(0);
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const date = params.get("date"), stock = params.get("stock");
+        if (date && stock) {
+            selectTradeDate(date).then(() => setSelectedStock(stock));
+        }
+    }, []);
+
+    useEffect(() => {
+        const request = ++tradeRequestRef.current;
+        setAvailableTrades([]);
+        setSelectedTradeId(null);
+        setTradeSelectionError(null);
+        if (!selectedDate || !selectedStock) return;
+        fetchReplayTrades(selectedDate, selectedStock).then(trades => {
+            if (request !== tradeRequestRef.current) return;
+            setAvailableTrades(trades);
+            const params = new URLSearchParams(window.location.search);
+            const stored = params.get("date") === selectedDate && params.get("stock") === selectedStock ? params.get("trade_id") : null;
+            if (stored) {
+                const id = Number(stored);
+                if (trades.some(trade => trade.trade_id === id)) setSelectedTradeId(id);
+                else setTradeSelectionError("The trade in the URL does not belong to this date and stock. Select a valid trade.");
+            } else if (trades.length === 1) setSelectedTradeId(trades[0].trade_id);
+        }).catch(error => { if (request === tradeRequestRef.current) setTradeSelectionError(error.message); });
+        return () => { tradeRequestRef.current++; };
+    }, [selectedDate, selectedStock]);
+
+    useEffect(() => {
+        invalidate();
+        coachAbortRef.current?.abort();
+        activeCoachKeyRef.current = null;
+        completedCoachKeyRef.current = null;
+        setCoachAnalysis(null); setCoachDisplay(null); setCoachSessionId(null);
+        setCoachAnalysisId(null); setOpenaiResponseId(null); setCoachLoading(false); setCoachError(null);
+    }, [selectedTradeId]);
 
     const [
 
@@ -235,7 +276,7 @@ export default function ReplayPage() {
         setCoachLoading(true);
         setCoachError(null);
         try {
-            const response = await startReplayCoach(tradeDate, stock, controller.signal);
+            const response = await startReplayCoach(tradeDate, stock, controller.signal, Number(tradeId));
             if (!controller.signal.aborted && selectionRef.current.date === tradeDate && selectionRef.current.stock === stock && activeCoachKeyRef.current === key) {
                 setCoachAnalysis(response.analysis);
                 setCoachDisplay(response.coach_display);
@@ -297,12 +338,10 @@ export default function ReplayPage() {
                 selectedDate,
 
             stock:
-                selectedStock
+                selectedStock,
+            tradeId: selectedTradeId ?? undefined,
         });
 
-        if (loadedReplay?.executed_trade?.trade_id !== undefined && selectionRef.current.date === selectedDate && selectionRef.current.stock === selectedStock) {
-            runCoachAnalysis(selectedDate, selectedStock, loadedReplay.executed_trade.trade_id);
-        }
     };
 
 
@@ -407,6 +446,22 @@ export default function ReplayPage() {
 
                             />
 
+                            {availableTrades.length > 1 && <label className="text-sm">Trade
+                                <select value={selectedTradeId ?? ""} onChange={event => {
+                                    invalidate(); coachAbortRef.current?.abort();
+                                    const id = event.target.value ? Number(event.target.value) : null;
+                                    setSelectedTradeId(id); setTradeSelectionError(null);
+                                    const params = new URLSearchParams(window.location.search);
+                                    params.set("date", selectedDate); params.set("stock", selectedStock);
+                                    if (id) params.set("trade_id", String(id)); else params.delete("trade_id");
+                                    window.history.pushState(null, "", `?${params}`);
+                                }} className="ml-2 rounded bg-slate-700 p-2">
+                                    <option value="">Select a trade</option>
+                                    {availableTrades.map(trade => <option key={trade.trade_id} value={trade.trade_id}>{trade.direction} · {trade.entry_timestamp.slice(11, 16)} · Trade {trade.trade_id} · {trade.position_status === "COMPLETED" ? "Completed" : "Open"}</option>)}
+                                </select>
+                            </label>}
+                            {tradeSelectionError && <span role="alert" className="text-red-300 text-sm">{tradeSelectionError}</span>}
+
                             {/* -------------------------------- */}
                             {/* Stock Selector */}
                             {/* -------------------------------- */}
@@ -455,6 +510,7 @@ export default function ReplayPage() {
                                 disabled={
                                     !selectedDate ||
                                     !selectedStock ||
+                                    !selectedTradeId ||
                                     !dataReady ||
                                     fetchingStockData
                                 }

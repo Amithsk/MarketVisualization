@@ -17,6 +17,7 @@ type ReplayParams = {
     tradeDate: string;
 
     stock: string;
+    tradeId?: number;
 };
 
 export function useReplayData() {
@@ -37,7 +38,8 @@ export function useReplayData() {
 
     const fetchReplayData = async ({
         tradeDate,
-        stock
+        stock,
+        tradeId
     }: ReplayParams) => {
 
         const request = ++requestRef.current;
@@ -50,7 +52,8 @@ export function useReplayData() {
             const replayPayload =
                 await fetchReplayApiData(
                     tradeDate,
-                    stock
+                    stock,
+                    tradeId
                 );
 
             if (request !== requestRef.current) return null;

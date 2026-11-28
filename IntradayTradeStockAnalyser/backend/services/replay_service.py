@@ -83,7 +83,8 @@ class ReplayService:
     def get_replay_data(
         db: Session,
         trade_date: str,
-        stock: str
+        stock: str,
+        trade_id: int | None = None,
     ):
 
         try:
@@ -102,15 +103,6 @@ class ReplayService:
                 stock
             )
 
-            trade_data = (
-                ReplayRepository
-                .get_trade_metadata(
-                    db,
-                    trade_date,
-                    stock
-                )
-            )
-
             # Deprecated planning context retained only for existing Replay consumers.
             # Executed-trade markers and future execution analysis must use
             # executed_trade, which is sourced from TradeJournal trade_log.
@@ -120,8 +112,10 @@ class ReplayService:
                     db,
                     trade_date,
                     stock,
+                    trade_id,
                 )
             )
+            trade_data = ReplayRepository.get_trade_metadata(db, executed_trade["trade_plan_id"])
             execution_history_error = None
             try:
                 raw_execution_history = ReplayRepository.get_execution_history(db, executed_trade["trade_id"])

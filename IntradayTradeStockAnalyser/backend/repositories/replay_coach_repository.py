@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 
 class ReplayCoachRepository:
-    IDENTITY = ("trade_date", "normalized_symbol", "context_version", "evidence_hash", "prompt_version", "coach_schema_version", "requested_model")
+    IDENTITY = ("trade_id", "trade_date", "normalized_symbol", "context_version", "evidence_hash", "prompt_version", "coach_schema_version", "requested_model")
 
     @staticmethod
     def find(db: Session, identity: Dict[str, Any]):

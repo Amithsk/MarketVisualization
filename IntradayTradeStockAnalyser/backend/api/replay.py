@@ -19,6 +19,7 @@ from backend.services.replay_service import (
 from backend.repositories.replay_repository import (
     ExecutedTradeNotFoundError,
     MultipleExecutedTradesError,
+    ReplayRepository,
 )
 
 from backend.utils.deps import (
@@ -39,6 +40,11 @@ from backend.services.replay_coach_follow_up_service import ReplayCoachFollowUpS
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+@router.get("/api/v1/replay/trades")
+async def list_replay_trades(trade_date: str, stock: str, db: Session = Depends(get_db)):
+    return {"status": "success", "trades": ReplayRepository.list_executed_trades(db, trade_date, stock)}
 
 
 @router.get("/api/v1/replay/coach/analyses/{analysis_id}/messages")
@@ -88,7 +94,8 @@ async def fetch_replay_stock_candles(request: ReplayStockFetchRequest):
 async def get_replay_data(
     trade_date: str,
     stock: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    trade_id: int | None = None,
 ):
 
     try:
@@ -110,7 +117,8 @@ async def get_replay_data(
             .get_replay_data(
                 db,
                 trade_date,
-                stock
+                stock,
+                trade_id,
             )
         )
 
@@ -158,6 +166,7 @@ async def get_replay_data(
             status_code=409,
             content={
                 "status": "multiple_executed_trades",
+                "error_code": "TRADE_SELECTION_REQUIRED",
                 "message": (
                     "Multiple executed TradeJournal trades found for "
                     f"{stock.strip().upper().removeprefix('NSE:')} on {trade_date}."
@@ -174,10 +183,10 @@ async def get_replay_data(
 
 
 @router.get("/api/v1/replay/coach/context")
-async def get_replay_coach_context(trade_date: str, stock: str, db: Session = Depends(get_db)):
+async def get_replay_coach_context(trade_date: str, stock: str, db: Session = Depends(get_db), trade_id: int | None = None):
     """Developer preview of raw Coach evidence; does not invoke an LLM."""
     try:
-        replay_data = ReplayService.get_replay_data(db, trade_date, stock)
+        replay_data = ReplayService.get_replay_data(db, trade_date, stock, trade_id)
         coach_context = ReplayCoachContextService.build_context(replay_data, trade_date)
         return JSONResponse(status_code=200, content={"status": "success", "coach_context": coach_context})
     except ExecutedTradeNotFoundError:
@@ -185,7 +194,7 @@ async def get_replay_coach_context(trade_date: str, stock: str, db: Session = De
     except ReplayCoachContextValidationError as error:
         return JSONResponse(status_code=422, content={"status": "coach_context_invalid", "message": "Replay data cannot be used for Coach analysis.", "errors": error.errors})
     except MultipleExecutedTradesError as error:
-        return JSONResponse(status_code=409, content={"status": "multiple_executed_trades", "message": str(error), "trade_ids": error.trade_ids})
+        return JSONResponse(status_code=409, content={"status": "multiple_executed_trades", "error_code": "TRADE_SELECTION_REQUIRED", "message": str(error), "trade_ids": error.trade_ids})
     except ReplayStockFetchError as error:
         return JSONResponse(status_code=error.status_code, content={"status": "error", "error_code": error.code, "message": str(error)})
     except Exception as error:
@@ -194,14 +203,14 @@ async def get_replay_coach_context(trade_date: str, stock: str, db: Session = De
 
 
 @router.post("/api/v1/replay/coach/start")
-async def start_replay_coach(trade_date: str, stock: str, db: Session = Depends(get_db)):
+async def start_replay_coach(trade_date: str, stock: str, db: Session = Depends(get_db), trade_id: int | None = None):
     """Create one OpenAI-backed Coach review from validated Replay evidence."""
     request_id, started = uuid4().hex[:12], perf_counter()
     lifecycle = ReplayCoachLifecycle(request_id=request_id, started_at=started)
     symbol = stock.strip().upper().removeprefix("NSE:")
     logger.info("Replay Coach request started: request_id=%s method=POST path=/api/v1/replay/coach/start trade_date=%s symbol=%s", request_id, trade_date, symbol)
     try:
-        replay_data = ReplayService.get_replay_data(db, trade_date, stock)
+        replay_data = ReplayService.get_replay_data(db, trade_date, stock, trade_id)
         coach_context = ReplayCoachContextService.build_context(replay_data, trade_date)
         canonical = json.dumps(coach_context, sort_keys=True, separators=(",", ":"), default=str)
         logger.info("Replay Coach context ready: request_id=%s trade_id=%s stock_candles=%s market_candles=%s context_version=%s evidence_hash_prefix=%s evidence_bytes=%s warnings_count=%s", request_id, coach_context["executed_trade"]["trade_id"], len(coach_context["stock"]["candles"]), len(coach_context["market"]["candles"]), coach_context.get("context_version"), hashlib.sha256(canonical.encode()).hexdigest()[:12], len(canonical.encode()), len(coach_context.get("data_quality", {})))
@@ -219,7 +228,7 @@ async def start_replay_coach(trade_date: str, stock: str, db: Session = Depends(
     except ExecutedTradeNotFoundError:
         return JSONResponse(status_code=404, content={"status": "executed_trade_not_found", "message": f"No executed trade found for {stock.strip().upper().removeprefix('NSE:')} on {trade_date}."})
     except MultipleExecutedTradesError as error:
-        return JSONResponse(status_code=409, content={"status": "multiple_executed_trades", "message": str(error), "trade_ids": error.trade_ids})
+        return JSONResponse(status_code=409, content={"status": "multiple_executed_trades", "error_code": "TRADE_SELECTION_REQUIRED", "message": str(error), "trade_ids": error.trade_ids})
     except ReplayStockFetchError as error:
         return JSONResponse(status_code=error.status_code, content={"status": "error", "error_code": error.code, "message": str(error)})
     except Exception as error:

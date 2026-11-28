@@ -22,6 +22,26 @@ class ExecutionHistoryReadError(Exception):
 class ReplayRepository:
 
     @staticmethod
+    def list_executed_trades(db: Session, trade_date: str, stock: str):
+        symbol = stock.strip().upper().removeprefix("NSE:")
+        rows = db.execute(text("""
+            SELECT p.id AS plan_id, t.id AS trade_id, p.position_type AS direction,
+                   t.timestamp AS entry_timestamp, t.exit_timestamp, t.entry_price,
+                   t.exit_price, t.pnl_amount, t.trade_result
+            FROM trade_plan p JOIN trade_log t ON p.trade_id = t.id
+            WHERE p.plan_date = :trade_date AND p.symbol = :stock
+              AND p.plan_status = 'EXECUTED'
+            ORDER BY t.timestamp, t.id
+        """), {"trade_date": trade_date, "stock": symbol}).mappings().all()
+        def val(value):
+            if hasattr(value, "value"): return value.value
+            if hasattr(value, "isoformat"): return value.isoformat()
+            if value is not None and not isinstance(value, (str, int, float)): return float(value)
+            return value
+        return [{**{key: val(value) for key, value in row.items()},
+                 "position_status": "COMPLETED" if row["exit_timestamp"] else "OPEN"} for row in rows]
+
+    @staticmethod
     def get_execution_history(db: Session, trade_id: int):
         """Read Phase-1 Journal events without changing the legacy trade selector."""
         try:
@@ -52,6 +72,7 @@ class ReplayRepository:
         db: Session,
         trade_date: str,
         stock: str,
+        trade_id: int | None = None,
     ):
         normalized_symbol = stock.strip().upper().removeprefix("NSE:")
 
@@ -84,11 +105,12 @@ class ReplayRepository:
               AND trade_plan.symbol = :stock
               AND trade_plan.plan_status = 'EXECUTED'
               AND trade_plan.trade_id IS NOT NULL
+              AND (:trade_id IS NULL OR trade_plan.trade_id = :trade_id)
         """)
 
         rows = db.execute(
             query,
-            {"trade_date": trade_date, "stock": normalized_symbol},
+            {"trade_date": trade_date, "stock": normalized_symbol, "trade_id": trade_id},
         ).mappings().all()
 
         if not rows:
@@ -138,8 +160,7 @@ class ReplayRepository:
     @staticmethod
     def get_trade_metadata(
         db: Session,
-        trade_date: str,
-        stock: str
+        trade_plan_id: int,
     ):
 
         query = text("""
@@ -156,19 +177,14 @@ class ReplayRepository:
 
             FROM trade_plan
 
-            WHERE plan_date = :trade_date
-
-            AND symbol = :stock
-
-            LIMIT 1
+            WHERE id = :trade_plan_id
 
         """)
 
         result = db.execute(
             query,
             {
-                "trade_date": trade_date,
-                "stock": stock
+                "trade_plan_id": trade_plan_id,
             }
         )
 

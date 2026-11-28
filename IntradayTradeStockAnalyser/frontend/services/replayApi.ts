@@ -8,6 +8,13 @@ import {
 const BASE_URL =
     "http://127.0.0.1:8003";
 
+export type ReplayTrade = { trade_id: number; plan_id: number; direction: string; entry_timestamp: string; exit_timestamp: string | null; position_status: "OPEN" | "COMPLETED" };
+export async function fetchReplayTrades(date: string, stock: string): Promise<ReplayTrade[]> {
+    const response = await fetch(`${BASE_URL}/api/v1/replay/trades?trade_date=${encodeURIComponent(date)}&stock=${encodeURIComponent(stock)}`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Unable to load trades for this stock and date.");
+    return (await response.json()).trades;
+}
+
 type ReplayApiResponse = {
 
     status: string;
@@ -36,13 +43,14 @@ export async function fetchReplayStockCandles(tradeDate: string, symbol: string)
 
 export async function fetchReplayData(
     tradeDate: string,
-    stock: string
+    stock: string,
+    tradeId?: number
 ): Promise<ReplayData> {
 
     const url =
         `${BASE_URL}/api/v1/replay` +
         `?trade_date=${tradeDate}` +
-        `&stock=${stock}`;
+        `&stock=${encodeURIComponent(stock)}` + (tradeId ? `&trade_id=${tradeId}` : "");
 
     console.log(
         "[Replay API] Fetch URL:",
@@ -104,9 +112,9 @@ export async function fetchReplayData(
     return data.replay_data;
 }
 
-export async function startReplayCoach(tradeDate: string, stock: string, signal?: AbortSignal): Promise<ReplayCoachStartResponse> {
+export async function startReplayCoach(tradeDate: string, stock: string, signal?: AbortSignal, tradeId?: number): Promise<ReplayCoachStartResponse> {
     const response = await fetch(
-        `${BASE_URL}/api/v1/replay/coach/start?trade_date=${encodeURIComponent(tradeDate)}&stock=${encodeURIComponent(stock)}`,
+        `${BASE_URL}/api/v1/replay/coach/start?trade_date=${encodeURIComponent(tradeDate)}&stock=${encodeURIComponent(stock)}${tradeId ? `&trade_id=${tradeId}` : ""}`,
         { method: "POST", cache: "no-store", signal }
     );
     const data = await response.json();
