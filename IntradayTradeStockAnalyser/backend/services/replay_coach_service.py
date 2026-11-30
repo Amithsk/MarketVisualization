@@ -13,9 +13,10 @@ from backend.services.replay_coach_openai_service import (
     ReplayCoachOpenAIService,
 )
 from backend.models.replay_coach_model import ReplayCoachAnalysis
-from backend.repositories.replay_coach_repository import ReplayCoachRepository
+from backend.repositories.replay_coach_repository import ReplayCoachRepository, ReplayCoachPersistenceConflict
 from backend.services.replay_coach_response_presenter import ReplayCoachResponsePresenter
 from backend.utils.database import SessionLocal
+from backend.services.full_session_evaluator import FullSessionEvaluator
 
 
 class ReplayCoachSessionStore:
@@ -48,7 +49,7 @@ class ReplayCoachService:
             "trade_id": context["executed_trade"]["trade_id"],
             "trade_date": context["trade_date"],
             "normalized_symbol": context["stock"]["symbol"].strip().upper().removeprefix("NSE:"),
-            "context_version": context.get("context_version", "replay_coach_v1"),
+            "context_version": context.get("context_version", "replay_coach_v1") + "_independent_v3",
             "evidence_hash": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
             "prompt_version": ReplayCoachOpenAIService.PROMPT_VERSION,
             "coach_schema_version": ReplayCoachOpenAIService.COACH_SCHEMA_VERSION,
@@ -67,7 +68,10 @@ class ReplayCoachService:
         identity = cls.identity(context)
         logger = logging.getLogger(__name__)
         prefix = identity["evidence_hash"][:12]
-        record, claimed = repository.claim(db, identity, cls._stale_processing_seconds(), request_id=request_id)
+        try:
+            record, claimed = repository.claim(db, identity, cls._stale_processing_seconds(), request_id=request_id)
+        except ReplayCoachPersistenceConflict as error:
+            raise ReplayCoachPersistenceConflictError() from error
         if lifecycle is not None and record: lifecycle.analysis_id = record["id"]
         logger.info("Replay Coach record lookup: request_id=%s analysis_id=%s record_found=%s status=%s safe_error_code=%s lease_expired=not_applicable result_matches_current_identity=%s", request_id, record.get("id") if record else None, bool(record), record.get("status") if record else "none", record.get("safe_error_code") if record else None, bool(record))
         if record and record["status"] == "COMPLETED":
@@ -82,7 +86,10 @@ class ReplayCoachService:
             print(f"Replay Coach stored analysis reused: trade_date={identity['trade_date']} symbol={identity['normalized_symbol']} analysis_id={record['id']} evidence_hash_prefix={prefix} provider_called=False")
             return cls._result(context, analysis, record.get("provider_response_id"), {"model": record.get("actual_model")}, "stored", record, lifecycle=lifecycle)
         if not claimed:
-            logger.warning("Replay Coach decision: request_id=%s analysis_id=%s action=SUPPRESS_CONCURRENT reason=PROCESSING_NOT_STALE provider_will_be_called=False", request_id, record.get("id") if record else None)
+            if not record or record["status"] != "PROCESSING":
+                logger.error("Replay Coach claim conflict: request_id=%s analysis_id=%s reason=CLAIM_STATE_CHANGED", request_id, record.get("id") if record else None)
+                raise ReplayCoachPersistenceConflictError()
+            logger.warning("Replay Coach decision: request_id=%s analysis_id=%s action=SUPPRESS_CONCURRENT reason=PROCESSING_NOT_STALE provider_will_be_called=False", request_id, record["id"])
             print(f"Replay Coach concurrent request suppressed: trade_date={identity['trade_date']} symbol={identity['normalized_symbol']} evidence_hash_prefix={prefix}")
             raise ReplayCoachInProgressError()
         logger.info("Replay Coach decision: request_id=%s analysis_id=%s action=%s reason=%s provider_will_be_called=True", request_id, record["id"], "CLAIM_NEW" if record["status"] == "PROCESSING" else "RECLAIM_FAILED", "CLAIM_WON")
@@ -136,7 +143,8 @@ class ReplayCoachService:
     @classmethod
     def _generate(cls, context: Dict[str, Any], request_id: str = "none", analysis_id=None, lifecycle=None) -> Dict[str, Any]:
         analysis, response_id, _usage = ReplayCoachOpenAIService.analyze(context, request_id=request_id, analysis_id=analysis_id, lifecycle=lifecycle)
-        analysis = analysis.model_copy(update={"active_trade_candle_review": context.get("active_trade_candle_review")})
+        independent = FullSessionEvaluator.evaluate(context.get("stock", {}).get("candles"), context.get("market", {}).get("candles"), 4.0, trade_date=context.get("trade_date"))
+        analysis = analysis.model_copy(update={"active_trade_candle_review": context.get("active_trade_candle_review"), "independent_full_session": independent})
         return cls._result(context, analysis, response_id, _usage, "generated", lifecycle=lifecycle) | {
             "_usage": _usage,
             "_persisted_analysis": analysis.model_dump(mode="json", exclude_computed_fields=True),
@@ -148,6 +156,14 @@ class ReplayCoachService:
         try:
             if lifecycle is not None: lifecycle.active_operation = "API_SERIALIZATION"
             serialized_analysis = ReplayCoachResponsePresenter.present(analysis)
+            independent = serialized_analysis.get("independent_full_session")
+            if record and independent and independent.get("reason") == "stock and NIFTY candles are not aligned":
+                stored_evidence = record.get("evidence_json")
+                if isinstance(stored_evidence, str): stored_evidence = json.loads(stored_evidence)
+                if isinstance(stored_evidence, dict):
+                    mismatch = FullSessionEvaluator.alignment_evidence(stored_evidence.get("stock", {}).get("candles"), stored_evidence.get("market", {}).get("candles"))
+                    if mismatch:
+                        independent.update({"reason": "Stock and NIFTY five-minute candle timestamps differ.", "validation_code": "TIMESTAMP_MISMATCH", "timestamp_mismatch": mismatch, "detection_status": "NOT_STARTED"})
         except Exception as error:
             print(f"Replay Coach response diagnostic: reason=RESPONSE_SERIALIZATION_FAILED error_type={type(error).__name__}")
             raise ReplayCoachResponseError() from error
@@ -192,3 +208,7 @@ class ReplayCoachService:
 
 class ReplayCoachInProgressError(ReplayCoachError):
     code, status_code, public_message = "REPLAY_COACH_IN_PROGRESS", 409, "Replay Coach analysis is already in progress."
+
+
+class ReplayCoachPersistenceConflictError(ReplayCoachError):
+    code, status_code, public_message = "REPLAY_COACH_PERSISTENCE_CONFLICT", 500, "Replay Coach analysis could not be persisted."

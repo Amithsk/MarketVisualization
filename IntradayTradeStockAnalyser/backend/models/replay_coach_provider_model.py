@@ -59,6 +59,5 @@ class ProviderBestFullSessionPlan(CoachModel):
 
 class ProviderReplayCoachTransport(CoachModel):
     executed_trade_analysis: ExecutedTradeAnalysis
-    best_full_session_plan: ProviderBestFullSessionPlan
     key_learning: KeyLearning
     limitations: list[str] = Field(max_length=3)

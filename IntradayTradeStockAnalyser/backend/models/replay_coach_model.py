@@ -100,6 +100,7 @@ class ReplayCoachAnalysis(CoachModel):
     key_learning: KeyLearning
     limitations: List[str]
     active_trade_candle_review: Optional[Dict[str, Any]] = None
+    independent_full_session: Optional[Dict[str, Any]] = None
 
 class CoachDisplayRow(CoachModel):
     component: str; value: str; rating: int; rating_max: int = 10

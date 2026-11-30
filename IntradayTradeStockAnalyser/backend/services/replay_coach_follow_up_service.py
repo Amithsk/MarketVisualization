@@ -57,7 +57,8 @@ class ReplayCoachFollowUpService:
             reply=assistants.get(row["id"])
             if row["role"]=="USER" and row["status"]=="COMPLETED" and reply and reply["analysis_id"]==row["analysis_id"]:
                 previous.extend([{"role":"USER","content":row["content"]},{"role":"ASSISTANT","content":reply["content"]}])
-        return {"SECTION 1 — AUTHORITATIVE STORED ANALYSIS":{"executed_trade_analysis":analysis.get("executed_trade_analysis"),"best_full_session_plan":analysis.get("best_full_session_plan"),"key_learning":analysis.get("key_learning"),"limitations":analysis.get("limitations")},"SECTION 2 — AUTHORITATIVE STORED MARKET EVIDENCE":{"evidence_json":evidence,"evidence_hash":snapshot["evidence_hash"],"context_version":snapshot.get("context_version")},"SECTION 3 — PREVIOUS COMPLETED CONVERSATION":previous,"SECTION 4 — CURRENT QUESTION":current_user["content"]}
+        plan = {"independent_full_session": analysis["independent_full_session"]} if analysis.get("independent_full_session") is not None else {"best_full_session_plan": analysis.get("best_full_session_plan")}
+        return {"SECTION 1 — AUTHORITATIVE STORED ANALYSIS":{"executed_trade_analysis":analysis.get("executed_trade_analysis"),**plan,"key_learning":analysis.get("key_learning"),"limitations":analysis.get("limitations")},"SECTION 2 — AUTHORITATIVE STORED MARKET EVIDENCE":{"evidence_json":evidence,"evidence_hash":snapshot["evidence_hash"],"context_version":snapshot.get("context_version")},"SECTION 3 — PREVIOUS COMPLETED CONVERSATION":previous,"SECTION 4 — CURRENT QUESTION":current_user["content"]}
     @staticmethod
     def present(row):
         times=row.get("evidence_times_json") or []

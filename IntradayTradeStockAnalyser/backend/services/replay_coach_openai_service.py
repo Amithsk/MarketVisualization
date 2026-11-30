@@ -49,8 +49,8 @@ class ReplayCoachOpenAIService:
     DEFAULT_MODEL = "gpt-5-mini"
     DEFAULT_TIMEOUT_SECONDS = 120.0
     SCHEMA_NAME = "replay_coach_analysis"
-    PROMPT_VERSION = "replay_coach_prompt_v14"
-    COACH_SCHEMA_VERSION = "replay_coach_schema_v7"
+    PROMPT_VERSION = "replay_coach_prompt_v15"
+    COACH_SCHEMA_VERSION = "replay_coach_schema_v8"
 
     @classmethod
     def requested_model(cls) -> str:
@@ -71,7 +71,7 @@ Each issue appears once, with its evidence beneath it. Each how_to_improve item 
 
 The application supplies authoritative coaching_facts and deterministic market metrics. Interpret only supplied facts; never calculate scores, statuses, risk/reward, thresholds, levels, touch counts, or best decisions. Every observation must name the supplied number, its baseline, what it means for the planned direction, and what to inspect on the chart. Do not use generic phrases such as 'configured threshold', 'mandatory rules', 'conditions become measurable', 'price invalidates the setup', 'structural stop required', or 'wait for confirmation'. State an exact supplied value, or say 'Not established from the available pre-entry evidence.' Do not invent prices, levels, times, thresholds, or indicators. Do not use incomplete or after-entry candle values to justify the original entry. A profitable outcome does not prove the original decision was strong. Keep explanations to two short sentences and return no scores, ratings, or status badges."""
 
-    SYSTEM_INSTRUCTIONS += """ For best_full_session_plan, independently review the complete supplied stock and NIFTY sessions from their first to final candle. Do not evaluate or reuse the executed trade, documented plan, P&L, entry, stop, target, direction, or decision score when selecting this opportunity. Search VWAP rejection/reclaim, breakout/retest, support/resistance, opening-range, pullback and volume-supported momentum categories, and return exactly one strongest concrete historical TAKE plan: LONG or SHORT only, with a non-null decision time, entry, structural stop, target, invalidation and decision evidence. Do not return NEUTRAL, WAIT, NO_TRADE or Not applicable. Decision evidence must be completed at or before decision_time; later candles are outcome evidence only. Use exact supplied candle timestamps and evidence values. For `decision_time`, `decision_evidence_times`, and `outcome_evidence_times`, return exact supplied candle `time` strings verbatim in canonical ISO format. These structured reference fields are not displayed text and are exempt from the human-readable time-formatting rule. The 4:1 ratio evaluates the selected real plan; never alter prices to manufacture it."""
+    SYSTEM_INSTRUCTIONS += """The application independently evaluates VWAP-cross setups. Do not generate a full-session plan, verdict, direction, entry, stop, target, or simulated outcome. Review the recorded trade only."""
 
     SYSTEM_INSTRUCTIONS += """ PROVIDER CONTEXT FORMAT: `stock` and `market` contain lossless candles as `columns` plus `rows`; each row maps positionally to those columns and timestamps are candle-open times. Use raw candles only to verify a claim; use supplied deterministic decision_context facts for arithmetic, score-related classifications, VWAP, momentum, structure, and stop calculations. Return at most three good points, three bad points, three improvement actions, three limitations, and no more than three evidence timestamps per item. Do not regenerate frontend-only active-trade review, decision-quality score, verdict, or deterministic arithmetic."""
 

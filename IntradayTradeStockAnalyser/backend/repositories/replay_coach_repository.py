@@ -12,6 +12,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 
+class ReplayCoachPersistenceConflict(Exception):
+    """A claim could not be reconciled with its exact identity."""
+
+
 class ReplayCoachRepository:
     IDENTITY = ("trade_id", "trade_date", "normalized_symbol", "context_version", "evidence_hash", "prompt_version", "coach_schema_version", "requested_model")
 
@@ -39,7 +43,9 @@ class ReplayCoachRepository:
             return record, True
         except IntegrityError:
             rollback_ok = cls._rollback(db)
-            logger.warning("Replay Coach claim duplicate detected: request_id=%s operation=CLAIM_INSERT integrity_error_type=duplicate_identity rollback_attempted=True rollback_succeeded=%s elapsed_ms=%s", request_id, rollback_ok, round((perf_counter()-started)*1000))
+            logger.warning("Replay Coach claim integrity error: request_id=%s operation=CLAIM_INSERT rollback_attempted=True rollback_succeeded=%s elapsed_ms=%s", request_id, rollback_ok, round((perf_counter()-started)*1000))
+            if not rollback_ok:
+                raise ReplayCoachPersistenceConflict("Claim rollback failed.")
         except Exception as error:
             cls._log_db_error(logger, request_id, operation, analysis_id, error, db, started); raise
         try:
@@ -47,7 +53,8 @@ class ReplayCoachRepository:
         except Exception as error:
             cls._log_db_error(logger, request_id, operation, analysis_id, error, db, started); raise
         if not record:
-            return None, False
+            logger.error("Replay Coach claim conflict: request_id=%s operation=CLAIM_LOOKUP reason=EXACT_IDENTITY_NOT_FOUND", request_id)
+            raise ReplayCoachPersistenceConflict("Claim insert conflicted but exact identity was not found.")
         logger.info("Replay Coach existing record found: request_id=%s operation=CLAIM_LOOKUP analysis_id=%s status=%s safe_error_code=%s lease_expired=not_applicable elapsed_ms=%s", request_id, analysis_id, record["status"], record.get("safe_error_code") or "none", round((perf_counter()-started)*1000))
         if record["status"] == "FAILED":
             operation = "RECLAIM_FAILED_UPDATE"; logger.info("Replay Coach failed reclaim started: request_id=%s operation=%s analysis_id=%s previous_status=FAILED", request_id, operation, analysis_id)

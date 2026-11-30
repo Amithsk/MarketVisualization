@@ -24,7 +24,11 @@ class ReplayCoachResponsePresenter:
     def present(cls, analysis: ReplayCoachAnalysis) -> dict[str, Any]:
         """Return a display copy; never mutate the validated canonical model."""
         payload = deepcopy(analysis.model_dump(mode="json"))
-        return cls._present_value(payload)
+        result = cls._present_value(payload)
+        # Structured simulation timestamps are API data, not prose: preserve
+        # their ISO offset and candle-window precision for downstream clients.
+        result["independent_full_session"] = payload.get("independent_full_session")
+        return result
 
     @classmethod
     def coach_display(cls, analysis: ReplayCoachAnalysis, context: dict[str, Any], decision_quality: dict[str, Any] | None = None) -> dict[str, Any]:

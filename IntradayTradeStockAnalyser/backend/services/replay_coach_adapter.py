@@ -49,6 +49,7 @@ def _evidence_times(value: str | None, allowed_times: set[str]) -> list[str]:
 def to_application_analysis(provider: ProviderReplayCoachTransport, context: Dict[str, Any]) -> ReplayCoachAnalysis:
     """Validate evidence references and derive all trade arithmetic locally."""
     allowed_times = _allowed_evidence_times(context)
+    return ReplayCoachAnalysis(executed_trade_analysis=provider.executed_trade_analysis, best_full_session_plan=None, key_learning=provider.key_learning, limitations=provider.limitations)
     plan = provider.best_full_session_plan
     decision_times = [_required_evidence_time(value, allowed_times, "decision_evidence_times") for value in plan.decision_evidence_times]
     outcome_times = [_required_evidence_time(value, allowed_times, "outcome_evidence_times") for value in plan.outcome_evidence_times]

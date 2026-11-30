@@ -449,6 +449,8 @@ export default function ReplayPage() {
                             {availableTrades.length > 1 && <label className="text-sm">Trade
                                 <select value={selectedTradeId ?? ""} onChange={event => {
                                     invalidate(); coachAbortRef.current?.abort();
+                                    activeCoachKeyRef.current = null; completedCoachKeyRef.current = null;
+                                    setCoachAnalysis(null); setCoachDisplay(null); setCoachAnalysisId(null);
                                     const id = event.target.value ? Number(event.target.value) : null;
                                     setSelectedTradeId(id); setTradeSelectionError(null);
                                     const params = new URLSearchParams(window.location.search);
