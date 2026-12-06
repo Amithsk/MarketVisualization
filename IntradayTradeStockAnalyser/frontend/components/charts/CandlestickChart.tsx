@@ -1238,49 +1238,49 @@ export default function CandlestickChart({
                 {headerAccessory}
             </div>
             {summaryData && (
-                <div className="w-full overflow-x-auto">
+                <div className="w-full">
                     <div
                         className="
                             mb-3
                             flex
-                            min-w-max
-                            items-center
-                            gap-6
+                            flex-wrap
+                            items-baseline
+                            gap-x-7
+                            gap-y-2
                             rounded-md
                             border
                             border-gray-800
                             bg-gray-900
                             px-4
-                            py-2
-                            text-xs
+                            py-2.5
                             text-gray-300
                         "
                     >
-                        <div className="font-semibold text-white">{title}</div>
+                        <div className="whitespace-nowrap text-sm font-semibold leading-5 text-white">{title}</div>
 
-                        <div>
+                        <div className="whitespace-nowrap text-xs leading-5">
                             O:
-                            <span className="ml-1 text-green-400">{summaryData.open}</span>
+                            <span className="ml-1 text-sm font-semibold tabular-nums text-green-300">{summaryData.open}</span>
                         </div>
 
-                        <div>
+                        <div className="whitespace-nowrap text-xs leading-5">
                             H:
-                            <span className="ml-1 text-green-400">{summaryData.high}</span>
+                            <span className="ml-1 text-sm font-semibold tabular-nums text-green-300">{summaryData.high}</span>
                         </div>
 
-                        <div>
+                        <div className="whitespace-nowrap text-xs leading-5">
                             L:
-                            <span className="ml-1 text-red-400">{summaryData.low}</span>
+                            <span className="ml-1 text-sm font-semibold tabular-nums text-red-300">{summaryData.low}</span>
                         </div>
 
-                        <div>
+                        <div className="whitespace-nowrap text-xs leading-5">
                             C:
-                            <span className="ml-1 text-white">{summaryData.close}</span>
+                            <span className="ml-1 text-sm font-semibold tabular-nums text-white">{summaryData.close}</span>
                         </div>
 
-                        <div>
+                        <div className="whitespace-nowrap text-xs leading-5">
                             Vol:
-                            <span className="ml-1 text-cyan-400">{summaryData.volume}</span>
+                            <span className="ml-1 text-sm font-semibold tabular-nums text-cyan-300">{summaryData.volume}</span>
                         </div>
                     </div>
                 </div>
