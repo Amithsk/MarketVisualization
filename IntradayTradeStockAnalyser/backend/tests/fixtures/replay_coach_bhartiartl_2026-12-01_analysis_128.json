@@ -1,0 +1,20 @@
+{
+  "source": "Minimal offline fixture based on the 1 December BHARTIARTL replay, analysis 128. Values are limited to the evidence required by this eval and are not a database export.",
+  "opening_range_low": 1595.0,
+  "stock": [
+    {"time": "2026-12-01T12:35:00+05:30", "open": 1600.0, "high": 1604.0, "low": 1598.0, "close": 1602.0},
+    {"time": "2026-12-01T12:40:00+05:30", "open": 1602.0, "high": 1605.0, "low": 1597.0, "close": 1601.0},
+    {"time": "2026-12-01T12:45:00+05:30", "open": 1601.0, "high": 1602.0, "low": 1590.0, "close": 1594.0}
+  ],
+  "market": [
+    {"time": "2026-12-01T12:35:00+05:30", "open": 25000.0, "high": 25010.0, "low": 24990.0, "close": 25002.0},
+    {"time": "2026-12-01T12:40:00+05:30", "open": 25002.0, "high": 25005.0, "low": 24980.0, "close": 24985.0},
+    {"time": "2026-12-01T12:45:00+05:30", "open": 24985.0, "high": 24990.0, "low": 24960.0, "close": 24965.0}
+  ],
+  "trade": {"side": "BUY", "quantity": 100, "entry_price": 1600.0, "entry_timestamp": "2026-12-01T12:35:00+05:30", "exit_timestamp": "2026-12-01T12:57:00+05:30"},
+  "plan": {"position_type": "LONG", "stop_price": 1588.0, "target_price": 1620.0, "opening_range_low": 1595.0, "add_rule": "No documented add rule"},
+  "execution_history": [
+    {"sequence": 1, "event_type": "ENTRY", "quantity": 100, "price": 1600.0, "execution_timestamp": "2026-12-01T12:35:00+05:30", "open_quantity_before": 0, "open_quantity_after": 100, "weighted_average_after": 1600.0},
+    {"sequence": 2, "event_type": "EXIT", "quantity": 100, "price": 1587.0, "execution_timestamp": "2026-12-01T12:57:00+05:30", "open_quantity_before": 100, "open_quantity_after": 0, "weighted_average_after": null, "reason": "STOP"}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "signals_not_assessed": {"verdict": "SIGNALS_NOT_ASSESSED", "reason": "Signals are not trade plans; no approved entry, protective stop and target rules are available.", "assessments": [{"id": "orb", "family": "ORB_BREAKDOWN", "direction": "SHORT", "signal_candle": "2026-12-01T12:45:00+05:30", "confirmation_time": "2026-12-01T12:50:00+05:30", "status": "NOT_ASSESSED", "reason": "No approved executable entry, protective stop and target rules for this family."}], "hypothetical_outcome": {"state": "EXITED", "reason": "STOP", "fill_price": 1594.0, "exit_price": 1588.0}},
+  "insufficient_evidence": {"verdict": "INSUFFICIENT_EVIDENCE", "reason": "Stock and NIFTY five-minute candle timestamps differ.", "detection_status": "NOT_STARTED", "timestamp_mismatch": {"stock_only": ["2026-12-01T12:45:00+05:30"], "nifty_only": []}},
+  "assessed_not_qualified": {"verdict": "NO_QUALIFYING_TRADE", "assessments": [{"id": "vwap", "family": "VWAP_REJECTION", "direction": "SHORT", "signal_candle": "2026-12-01T12:45:00+05:30", "confirmation_time": "2026-12-01T12:50:00+05:30", "status": "REJECTED", "reason": "Assessed setup did not meet its qualifying rule."}]}
+}

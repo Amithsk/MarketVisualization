@@ -99,6 +99,23 @@ After implementation:
     behaviour.
 8.  Clearly distinguish validated behaviour from assumptions.
 
+### Replay Coach offline evals
+
+- Before completing a change that affects Replay Coach behavior, prompts,
+  model settings, evidence selection, or presentation, run the offline
+  suite documented in [REPLAY_COACH_OFFLINE_EVAL.md](REPLAY_COACH_OFFLINE_EVAL.md).
+  Unrelated changes do not require this suite.
+- Compare the results with the documented baseline. Report new regressions
+  separately from known failures and checks that are not evaluated or not
+  implemented. A nonzero exit is not, by itself, proof of a new regression.
+- Do not weaken checks or silently change the expected behavior to make
+  the suite pass. Flag intentional changes to Coach responsibilities for
+  review before updating the baseline.
+- Keep the suite outside the normal Replay request path. Do not require
+  a live database or OpenAI calls to run it.
+
+
+
 ------------------------------------------------------------------------
 
 ## REPORT
